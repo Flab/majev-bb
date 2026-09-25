@@ -5,6 +5,10 @@
 **An experiment: answering several questions about a document in one encoder pass, each with a calibrated
 probability distribution.**
 
+## Link to the article
+
+https://main--itsallaboutsomething.netlify.app/projects/maybe_another_jev_bert/maybe_another_jev_bert_en/
+
 ## What it is
 
 majev-bb is a personal experiment, shared as the code companion of an article that walks through
