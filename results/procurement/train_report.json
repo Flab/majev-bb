@@ -1,0 +1,113 @@
+{
+  "config_path": "configs/procurement.yaml",
+  "seed": 42,
+  "git_commit": "unknown",
+  "training_time_seconds": 123.20678758621216,
+  "best_epoch": 5,
+  "best_val_loss": 0.1526190038130153,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 2.7682868195818617,
+      "val_loss": 0.8544484302401543,
+      "val_nll": {
+        "finance_requirement_satisfied": 0.20051239430904388,
+        "supplier_comparison_satisfied": 0.2101369947195053,
+        "recommended_decision": 0.39179009199142456,
+        "urgency": 0.05200894922018051
+      },
+      "val_acc": {
+        "finance_requirement_satisfied": 0.916030534351145,
+        "supplier_comparison_satisfied": 0.9122137404580153,
+        "recommended_decision": 0.8206106870229007,
+        "urgency": 0.9961832061068703
+      }
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.3485586071362743,
+      "val_loss": 0.26056398288346827,
+      "val_nll": {
+        "finance_requirement_satisfied": 0.044318124651908875,
+        "supplier_comparison_satisfied": 0.09311297535896301,
+        "recommended_decision": 0.119566410779953,
+        "urgency": 0.00356647209264338
+      },
+      "val_acc": {
+        "finance_requirement_satisfied": 0.9885496183206107,
+        "supplier_comparison_satisfied": 0.9770992366412213,
+        "recommended_decision": 0.9694656488549618,
+        "urgency": 1.0
+      }
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.1250816679426602,
+      "val_loss": 0.17885806818958372,
+      "val_nll": {
+        "finance_requirement_satisfied": 0.03691240772604942,
+        "supplier_comparison_satisfied": 0.10422686487436295,
+        "recommended_decision": 0.037020307034254074,
+        "urgency": 0.0006984885549172759
+      },
+      "val_acc": {
+        "finance_requirement_satisfied": 0.9923664122137404,
+        "supplier_comparison_satisfied": 0.9885496183206107,
+        "recommended_decision": 0.9961832061068703,
+        "urgency": 1.0
+      }
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.07090757303423696,
+      "val_loss": 0.1715044554148335,
+      "val_nll": {
+        "finance_requirement_satisfied": 0.023754218593239784,
+        "supplier_comparison_satisfied": 0.10538215935230255,
+        "recommended_decision": 0.04198470339179039,
+        "urgency": 0.00038337407750077546
+      },
+      "val_acc": {
+        "finance_requirement_satisfied": 0.9923664122137404,
+        "supplier_comparison_satisfied": 0.9847328244274809,
+        "recommended_decision": 0.9961832061068703,
+        "urgency": 1.0
+      }
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.038743299903807704,
+      "val_loss": 0.1526190038130153,
+      "val_nll": {
+        "finance_requirement_satisfied": 0.011651413515210152,
+        "supplier_comparison_satisfied": 0.1054113432765007,
+        "recommended_decision": 0.035306692123413086,
+        "urgency": 0.00024955489789135754
+      },
+      "val_acc": {
+        "finance_requirement_satisfied": 0.9923664122137404,
+        "supplier_comparison_satisfied": 0.9847328244274809,
+        "recommended_decision": 0.9961832061068703,
+        "urgency": 1.0
+      }
+    }
+  ],
+  "questions": {
+    "finance_requirement_satisfied": {
+      "type": "yesno",
+      "n_classes": 2
+    },
+    "supplier_comparison_satisfied": {
+      "type": "yesno",
+      "n_classes": 2
+    },
+    "recommended_decision": {
+      "type": "choice",
+      "n_classes": 3
+    },
+    "urgency": {
+      "type": "score",
+      "n_classes": 5
+    }
+  }
+}

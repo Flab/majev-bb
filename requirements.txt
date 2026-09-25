@@ -1,0 +1,12 @@
+torch==2.14.0
+transformers==5.17.0
+huggingface_hub==1.32.0
+pandas==3.0.6
+pyarrow==25.0.1
+scikit-learn==1.9.1
+matplotlib==3.11.2
+PyYAML==6.0.3
+scipy==1.18.1
+pytest==9.1.1
+fastapi==0.141.1
+uvicorn==0.53.0

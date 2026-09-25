@@ -1,0 +1,34 @@
+# Template for a new experiment. Copy it to configs/<name>.yaml: <name> becomes the run name
+# (models/<name>/, results/<name>/). Replace the questions with yours and point the dataset at your splits.
+#
+# As it is, it matches the example of the README (three questions about customer emails) and the data
+# written by scripts/generate_template.py, so you can try the whole loop before writing your own.
+
+dataset:
+  train: data/splits/emails/train.parquet           # written by generate_template.py or build_dataset.py
+  validation: data/splits/emails/validation.parquet
+  test: data/splits/emails/test.parquet
+  text_column: text                                  # default: text
+
+questions:
+  - name: category              # head name, also the key in predictions
+    type: choice                # classes = the distinct labels found in train
+    label_column: category      # column of the data files holding the labels
+  - name: refund_requested
+    type: yesno                 # classes: no, yes
+    label_column: refund_requested
+  - name: frustration
+    type: score                 # ordered levels; predictions also report the expected value
+    label_column: frustration
+    levels: [1, 2, 3, 4, 5]
+
+# Optional: every key has a default (shown here). See docs/training.md.
+# training:
+#   model: jhu-clsp/mmBERT-base
+#   max_length: 1024
+#   lr: 3.0e-5
+#   batch_size: 8
+#   epochs: 5
+#   weight_decay: 0.01
+#   warmup_ratio: 0.1
+#   seed: 42

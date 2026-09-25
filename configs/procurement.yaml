@@ -1,0 +1,32 @@
+dataset:
+  train: data/splits/procurement/train.parquet
+  validation: data/splits/procurement/validation.parquet
+  test: data/splits/procurement/test.parquet
+  text_column: text
+questions:
+  - name: finance_requirement_satisfied
+    type: yesno
+    label_column: finance_requirement_satisfied
+    weight: 1.0
+  - name: supplier_comparison_satisfied
+    type: yesno
+    label_column: supplier_comparison_satisfied
+    weight: 1.0
+  - name: recommended_decision
+    type: choice
+    label_column: recommended_decision
+    weight: 1.0
+  - name: urgency
+    type: score
+    label_column: urgency
+    levels: [1, 2, 3, 4, 5]
+    weight: 1.0
+training:
+  model: jhu-clsp/mmBERT-base
+  max_length: 1024
+  lr: 3.0e-5
+  batch_size: 8
+  epochs: 5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  seed: 42
