@@ -107,6 +107,10 @@ def main():
         logits = val_npz[f"{q.name}_logits"]
         labels = val_npz[f"{q.name}_labels"]
         mask = labels != -1
+        if not mask.any():
+            print(f"[warn] {q.name}: no labelled validation examples, temperature left at 1.0")
+            temperatures[q.name] = 1.0
+            continue
         temperatures[q.name] = fit_temperature(logits[mask], labels[mask])
 
     with open(os.path.join(args.model_dir, "temperatures.json"), "w") as f:
@@ -141,6 +145,10 @@ def main():
         mask = labels != -1
         logits_q = eval_logits[q.name][mask]
         labels_q = labels[mask]
+        if not mask.any():
+            print(f"{q.name:12s} no labelled {eval_split_name} examples: not evaluated")
+            head_results[q.name] = {"n_examples": 0, "temperature": temperatures[q.name]}
+            continue
 
         before = full_report(logits_q, labels_q, q.classes, temperature=1.0)
         after = full_report(logits_q, labels_q, q.classes, temperature=temperatures[q.name])

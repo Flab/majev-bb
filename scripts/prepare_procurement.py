@@ -36,6 +36,8 @@ import json
 import os
 import random
 import re
+import time
+import urllib.error
 import urllib.request
 
 import pandas as pd
@@ -617,8 +619,9 @@ def build_llm_user_prompt(facts: dict) -> str:
 class OllamaWriter:
     """Minimal non-streaming client for Ollama's /api/chat (standard library only)."""
 
-    def __init__(self, model: str = LLM_MODEL, host: str = LLM_HOST, timeout: float = 300.0):
+    def __init__(self, model: str = LLM_MODEL, host: str = LLM_HOST, timeout: float = 300.0, retries: int = 3):
         self.model = model
+        self.retries = retries
         self.url = host.rstrip("/") + "/api/chat"
         self.timeout = timeout
 
@@ -635,8 +638,16 @@ class OllamaWriter:
         request = urllib.request.Request(
             self.url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}
         )
-        with urllib.request.urlopen(request, timeout=self.timeout) as response:
-            return json.loads(response.read())["message"]["content"].strip()
+        last_error = None
+        for attempt in range(self.retries):
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    return json.loads(response.read())["message"]["content"].strip()
+            except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError, KeyError) as e:
+                last_error = e
+                if attempt + 1 < self.retries:
+                    time.sleep(2 ** attempt)
+        raise RuntimeError(f"Ollama call failed {self.retries} times: {last_error}")
 
 
 def render_llm(rng: random.Random, facts: dict, writer: OllamaWriter) -> str:
@@ -718,10 +729,20 @@ def main():
 
     if args.llm_count:
         print(f"\n[llm] generating {args.llm_count} documents with {args.llm_model} at {args.llm_host} ...")
+        failed = 0
         for i in range(args.llm_count):
-            docs.append(generate_llm_document(rng, args.llm_start_id + i, writer))
+            try:
+                docs.append(generate_llm_document(rng, args.llm_start_id + i, writer))
+            except RuntimeError as e:
+                # one bad call shouldn't throw away hours of generated documents
+                failed += 1
+                print(f"[llm] warning: document {args.llm_start_id + i} skipped: {e}")
+                if failed == i + 1 and failed >= 3:
+                    raise SystemExit(f"[llm] the first {failed} calls all failed: is Ollama running at {args.llm_host}?")
             if (i + 1) % 10 == 0:
                 print(f"[llm] {i + 1}/{args.llm_count}")
+        if failed:
+            print(f"[llm] {failed}/{args.llm_count} documents skipped after repeated Ollama errors")
         leaks = [d["id"] for d in docs[args.template_count:] if URGENCY_LEAK.search(d["text"])]
         if leaks:
             print(f"[llm] warning: {len(leaks)} documents state the urgency as a score (e.g. {leaks[0]}); "

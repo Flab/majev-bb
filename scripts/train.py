@@ -15,6 +15,7 @@ import pandas as pd
 import torch
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
+from tqdm.auto import tqdm
 from transformers import AutoTokenizer, get_linear_schedule_with_warmup
 
 sys.path.insert(0, ".")
@@ -37,7 +38,7 @@ def run_validation(model, val_loader, specs, device):
     model.eval()
     all_logits = {q.name: [] for q in specs}
     all_labels = {q.name: [] for q in specs}
-    for batch in val_loader:
+    for batch in tqdm(val_loader, desc="  validation", leave=False, dynamic_ncols=True):
         batch = {k: v.to(device) for k, v in batch.items()}
         logits = model(batch["input_ids"], batch["attention_mask"])
         for q in specs:
@@ -53,6 +54,12 @@ def run_validation(model, val_loader, specs, device):
     for q in specs:
         labels = per_head_labels[q.name]
         mask = labels != -1
+        if not mask.any():
+            # no labelled validation example for this head: it can't be scored (an empty mean is NaN,
+            # and a NaN total would block early stopping and leave no best epoch)
+            per_head_nll[q.name] = None
+            per_head_acc[q.name] = None
+            continue
         logits_q = per_head_logits[q.name][mask]
         labels_q = labels[mask]
         probs_q = softmax_probs(logits_q, temperature=1.0)
@@ -66,6 +73,8 @@ def run_validation(model, val_loader, specs, device):
 
 
 def main():
+    # line-buffered stdout: epoch summaries show up at once even when output goes to a file or a pipe
+    sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
     parser.add_argument("--seed", type=int, default=None)
@@ -88,7 +97,11 @@ def main():
     val_df = pd.read_parquet(config["dataset"]["validation"])
 
     specs = build_question_specs(config["questions"], train_df)
+    validate_labels(train_df, "train", specs)
     validate_labels(val_df, "validation", specs)
+    for q in specs:
+        if val_df[q.label_column].isna().all():
+            print(f"[warn] question '{q.name}' has no labelled validation examples: it is trained but not validated")
 
     print(f"Questions: {[(q.name, q.type, len(q.classes)) for q in specs]}")
 
@@ -127,11 +140,17 @@ def main():
         model.train()
         train_loss_sum = 0.0
         n_batches = 0
-        for batch in train_loader:
+        n_skipped = 0
+        progress = tqdm(train_loader, desc=f"Epoch {epoch + 1}/{epochs}", unit="batch", dynamic_ncols=True)
+        for batch in progress:
             batch = {k: v.to(device) for k, v in batch.items()}
             with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
                 logits = model(batch["input_ids"], batch["attention_mask"])
                 loss, per_head = compute_loss(logits, batch, specs)
+            if not loss.requires_grad:
+                # no question has a label in this batch (possible with partially labelled data): nothing to learn
+                n_skipped += 1
+                continue
             optimizer.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -139,14 +158,28 @@ def main():
             scheduler.step()
             train_loss_sum += loss.item()
             n_batches += 1
+            progress.set_postfix(loss=f"{loss.item():.4f}", avg=f"{train_loss_sum / n_batches:.4f}", lr=f"{scheduler.get_last_lr()[0]:.2e}")
+        progress.close()
 
+        if n_skipped:
+            print(f"  skipped {n_skipped} batches with no labels for any question")
+        if n_batches == 0:
+            raise RuntimeError("no training batch has a label for any question: check the label columns of the train split")
         train_loss = train_loss_sum / n_batches
         val_loss, val_nll, val_acc, val_logits, val_labels = run_validation(model, val_loader, specs, device)
+        if not np.isfinite(val_loss) or not np.isfinite(train_loss):
+            raise RuntimeError(
+                f"loss is not finite at epoch {epoch + 1} (train={train_loss}, val={val_loss}): training diverged; "
+                "try a lower training.lr"
+            )
 
         elapsed = time.time() - start_time
         print(f"\nEpoch {epoch + 1}/{epochs}  train_loss={train_loss:.4f}  val_loss={val_loss:.4f}  ({elapsed:.0f}s elapsed)")
         for q in specs:
-            print(f"  {q.name:12s} val_nll={val_nll[q.name]:.4f}  val_acc={val_acc[q.name]:.4f}")
+            if val_nll[q.name] is None:
+                print(f"  {q.name:12s} no labelled validation examples")
+            else:
+                print(f"  {q.name:12s} val_nll={val_nll[q.name]:.4f}  val_acc={val_acc[q.name]:.4f}")
 
         history.append(
             {

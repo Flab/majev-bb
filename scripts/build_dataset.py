@@ -150,9 +150,16 @@ def load_real(paths: list[str], text_column: str, questions: list[dict], id_pref
     if "id" not in df.columns:
         df["id"] = [f"{id_prefix}-{i:05d}" for i in range(len(df))]
     else:
-        missing_id = df["id"].isna()
-        df.loc[missing_id, "id"] = [f"{id_prefix}-{i:05d}" for i in range(int(missing_id.sum()))]
-        df["id"] = df["id"].astype(str)
+        ids = df["id"]
+        missing_id = ids.isna()
+        if pd.api.types.is_float_dtype(ids) and (ids.dropna() % 1 == 0).all():
+            ids = ids.astype("Int64")  # a numeric id column with gaps is read as float: keep 7, not "7.0"
+        ids = ids.astype(object).where(~missing_id, None).map(lambda v: None if v is None else str(v))
+        taken = set(ids.dropna())
+        fresh = (f"{id_prefix}-{i:05d}" for i in range(len(df) + len(taken)))
+        new_ids = [i for i in fresh if i not in taken][: int(missing_id.sum())]
+        ids[missing_id] = new_ids
+        df["id"] = ids.astype(str)
     if df["id"].duplicated().any():
         raise ValueError(f"real data has duplicate ids: {df['id'][df['id'].duplicated()].unique()[:10].tolist()}")
 

@@ -104,6 +104,8 @@ python scripts/train.py --config configs/emails.yaml [--seed 7] [--out-dir model
 
 - AdamW, linear warmup (`warmup_ratio`) then linear decay, gradient clipping at 1.0.
 - bf16 autocast on CUDA, fp32 on CPU. Without a GPU training runs on the CPU, much more slowly.
+- A progress bar per epoch shows batches done, speed, time left, and the current loss, running-average
+  loss and learning rate; a second bar follows the validation pass.
 - After each epoch: validation NLL and accuracy per head. **Early stopping** on total validation loss
   (weighted sum of per-head NLL) with patience 1. The best epoch's weights are kept.
 - Saves the weights, `config.json` (model name, pooling, max length, question specs with their classes,

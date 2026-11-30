@@ -9,6 +9,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, ".")
+from src.data import TRAINING_DEFAULTS
 from src.metrics import softmax_probs
 from src.model import load_model
 
@@ -22,7 +23,7 @@ class Predictor:
         self.specs = specs
         self.temperatures = temperatures
         self.tokenizer = tokenizer
-        self.max_length = config.get("max_length") or 64
+        self.max_length = config.get("max_length") or TRAINING_DEFAULTS["max_length"]
         self.device = device
         self.dtype = dtype
 

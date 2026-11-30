@@ -112,3 +112,15 @@ def test_choice_label_unseen_in_train_raises():
     }
     with pytest.raises(ValueError, match="never in train"):
         build_dataset.check_unseen_choice_labels(splits, [CONFIG["questions"][1]])
+
+
+def test_numeric_ids_with_gaps_are_kept_and_filled_without_clashes(tmp_path):
+    path = tmp_path / "ids.csv"
+    pd.DataFrame({"id": [1, None, 3], "text": ["a", "b", "c"], "ok": ["yes", "no", "yes"]}).to_csv(path, index=False)
+    df = build_dataset.load_real([str(path)], "text", CONFIG["questions"][:1], "real")
+    assert df["id"].tolist() == ["1", "real-00000", "3"]
+
+    path = tmp_path / "ids2.csv"
+    pd.DataFrame({"id": ["real-00000", None], "text": ["a", "b"], "ok": ["yes", "no"]}).to_csv(path, index=False)
+    df = build_dataset.load_real([str(path)], "text", CONFIG["questions"][:1], "real")
+    assert df["id"].tolist() == ["real-00000", "real-00001"]

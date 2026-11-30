@@ -31,6 +31,7 @@ def main():
     eval_df = pd.read_parquet(config["dataset"][eval_split])
 
     specs = build_question_specs(config["questions"], train_df)
+    validate_labels(train_df, "train", specs)
     validate_labels(eval_df, eval_split, specs)
 
     word_vec = TfidfVectorizer(ngram_range=(1, 2), analyzer="word")
@@ -53,6 +54,10 @@ def main():
         eval_mask = eval_df[q.label_column].notna().to_numpy()
         y_train = train_df[q.label_column][train_mask].astype(str).map(class_to_id).to_numpy()
         y_eval = eval_df[q.label_column][eval_mask].astype(str).map(class_to_id).to_numpy()
+
+        if len(set(y_train.tolist())) < 2 or not eval_mask.any():
+            print(f"{q.name:12s} skipped: needs at least 2 classes in train and one labelled {eval_split} example")
+            continue
 
         clf = LogisticRegression(max_iter=1000)
         clf.fit(X_train[train_mask], y_train)
