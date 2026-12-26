@@ -19,7 +19,7 @@ from torch.utils.data import DataLoader
 sys.path.insert(0, ".")
 from src.calibration import fit_temperature
 from src.data import MultiHeadDataset, make_collate_fn, validate_labels
-from src.metrics import full_report, reliability_diagram
+from src.metrics import full_report, reliability_diagram, selective_abstention, softmax_probs
 from src.model import load_model
 
 
@@ -84,6 +84,11 @@ def main():
         default="float32",
         help="inference precision; float32 (default) reuses the cached fp32 validation logits from "
         "training when not --final, bfloat16 always re-runs inference to measure its calibration impact",
+    )
+    parser.add_argument(
+        "--abstention",
+        action="store_true",
+        help="include calibrated selective-abstention coverage/accuracy curves in metrics.json",
     )
     args = parser.parse_args()
 
@@ -165,12 +170,16 @@ def main():
                 title=f"{q.name}\n{eval_split_name}, after calibration, T={temperatures[q.name]:.3f}",
             )
 
-        head_results[q.name] = {
+        head_entry = {
             "n_examples": int(mask.sum()),
             "temperature": temperatures[q.name],
             "before_calibration": before,
             "after_calibration": after,
         }
+        if args.abstention:
+            cal_probs = softmax_probs(logits_q, temperature=temperatures[q.name])
+            head_entry["selective_abstention"] = selective_abstention(cal_probs, labels_q)
+        head_results[q.name] = head_entry
         print(
             f"{q.name:12s} T={temperatures[q.name]:.3f}  acc={after['accuracy']:.4f}  "
             f"nll {before['nll']:.4f} -> {after['nll']:.4f}  ece {before['ece']:.4f} -> {after['ece']:.4f}"

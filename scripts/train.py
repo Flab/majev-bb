@@ -105,9 +105,17 @@ def main():
 
     print(f"Questions: {[(q.name, q.type, len(q.classes)) for q in specs]}")
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        device = torch.device("mps")
+    else:
+        device = torch.device("cpu")
     tokenizer = AutoTokenizer.from_pretrained(train_cfg["model"])
     max_length = train_cfg["max_length"]
+    pooling = train_cfg["pooling"]
+    loss_type = train_cfg["loss"]
+    focal_gamma = float(train_cfg["focal_gamma"])
 
     train_ds = MultiHeadDataset(train_df, text_column, specs)
     val_ds = MultiHeadDataset(val_df, text_column, specs)
@@ -117,7 +125,7 @@ def main():
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, collate_fn=collate)
     val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, collate_fn=collate)
 
-    model = MultiHeadClassifier(train_cfg["model"], specs, pooling="mean").to(device)
+    model = MultiHeadClassifier(train_cfg["model"], specs, pooling=pooling).to(device)
 
     optimizer = AdamW(model.parameters(), lr=train_cfg["lr"], weight_decay=train_cfg["weight_decay"])
     epochs = train_cfg["epochs"]
@@ -146,7 +154,7 @@ def main():
             batch = {k: v.to(device) for k, v in batch.items()}
             with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
                 logits = model(batch["input_ids"], batch["attention_mask"])
-                loss, per_head = compute_loss(logits, batch, specs)
+                loss, per_head = compute_loss(logits, batch, specs, loss_type=loss_type, focal_gamma=focal_gamma)
             if not loss.requires_grad:
                 # no question has a label in this batch (possible with partially labelled data): nothing to learn
                 n_skipped += 1

@@ -15,6 +15,9 @@ MISSING_LABEL = -1
 # Used for every `training` key a config leaves out.
 TRAINING_DEFAULTS = {
     "model": "jhu-clsp/mmBERT-base",
+    "pooling": "mean",
+    "loss": "ce",
+    "focal_gamma": 2.0,
     "max_length": 1024,
     "lr": 3.0e-5,
     "batch_size": 8,
@@ -33,9 +36,10 @@ class QuestionSpec:
     weight: float = 1.0
     classes: list[str] = field(default_factory=list)
     levels: Optional[list] = None  # raw levels, score only (same order as classes)
+    class_weights: Optional[list[float]] = None  # optional per-class loss weights (same order as classes)
 
     def to_dict(self) -> dict:
-        return {
+        d = {
             "name": self.name,
             "type": self.type,
             "label_column": self.label_column,
@@ -43,6 +47,9 @@ class QuestionSpec:
             "classes": self.classes,
             "levels": self.levels,
         }
+        if self.class_weights is not None:
+            d["class_weights"] = self.class_weights
+        return d
 
     @staticmethod
     def from_dict(d: dict) -> "QuestionSpec":
@@ -53,6 +60,7 @@ class QuestionSpec:
             weight=d.get("weight", 1.0),
             classes=d["classes"],
             levels=d.get("levels"),
+            class_weights=d.get("class_weights"),
         )
 
 
@@ -87,9 +95,24 @@ def build_question_specs(questions_config: list[dict], train_df: pd.DataFrame) -
         else:
             raise ValueError(f"Unknown question type '{qtype}' for question '{name}'")
 
+        class_weights = qc.get("class_weights")
+        if class_weights is not None:
+            class_weights = [float(w) for w in class_weights]
+            if len(class_weights) != len(classes):
+                raise ValueError(
+                    f"Question '{name}': class_weights length ({len(class_weights)}) "
+                    f"must match number of classes ({len(classes)}: {classes})"
+                )
+
         specs.append(
             QuestionSpec(
-                name=name, type=qtype, label_column=label_column, weight=weight, classes=classes, levels=levels
+                name=name,
+                type=qtype,
+                label_column=label_column,
+                weight=weight,
+                classes=classes,
+                levels=levels,
+                class_weights=class_weights,
             )
         )
     return specs

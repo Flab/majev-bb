@@ -109,6 +109,45 @@ def reliability_diagram(ece_result: dict, out_path: str, title: str = "") -> Non
     plt.close(fig)
 
 
+def selective_abstention(
+    probs: np.ndarray,
+    y_true: np.ndarray,
+    thresholds: list[float] | None = None,
+) -> list[dict]:
+    """Coverage-accuracy trade-off when abstaining below a confidence threshold tau.
+
+    Predictions with top-class probability >= tau are accepted; the rest are
+    abstained (e.g. routed to a slower fallback or human review).
+    """
+    if thresholds is None:
+        thresholds = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]
+
+    confidences = probs.max(axis=1)
+    predictions = probs.argmax(axis=1)
+    correct = predictions == y_true
+    n = len(y_true)
+
+    results = []
+    for tau in thresholds:
+        accepted = confidences >= tau
+        n_accepted = int(accepted.sum())
+        n_abstained = n - n_accepted
+        coverage = float(n_accepted / n) if n > 0 else 0.0
+        sel_acc = float(correct[accepted].mean()) if n_accepted > 0 else None
+        abstained_err = float((~correct[~accepted]).mean()) if n_abstained > 0 else None
+        results.append(
+            {
+                "threshold": float(tau),
+                "coverage": coverage,
+                "selective_accuracy": sel_acc,
+                "accepted": n_accepted,
+                "abstained": n_abstained,
+                "abstained_error_rate": abstained_err,
+            }
+        )
+    return results
+
+
 def full_report(logits: np.ndarray, y_true: np.ndarray, classes: list[str], temperature: float = 1.0) -> dict:
     probs = softmax_probs(logits, temperature)
     y_pred = probs.argmax(axis=1)

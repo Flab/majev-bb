@@ -14,13 +14,20 @@ from src.data import QuestionSpec
 class MultiHeadClassifier(nn.Module):
     def __init__(self, model_name: str, question_specs: list[QuestionSpec], pooling: str = "mean", dropout: float = 0.1):
         super().__init__()
-        if pooling not in ("mean", "cls"):
-            raise ValueError(f"pooling must be 'mean' or 'cls', got '{pooling}'")
+        if pooling not in ("mean", "cls", "attention_fusion"):
+            raise ValueError(f"pooling must be 'mean', 'cls', or 'attention_fusion', got '{pooling}'")
         self.model_name = model_name
         self.pooling = pooling
         self.question_specs = question_specs
         self.encoder = AutoModel.from_pretrained(model_name)
         hidden_size = self.encoder.config.hidden_size
+        if pooling == "attention_fusion":
+            self.attn_pool = nn.Linear(hidden_size, 1)
+            self.fusion_proj = nn.Sequential(
+                nn.Linear(hidden_size * 3, hidden_size),
+                nn.GELU(),
+                nn.LayerNorm(hidden_size),
+            )
         self.heads = nn.ModuleDict(
             {q.name: nn.Sequential(nn.Dropout(dropout), nn.Linear(hidden_size, len(q.classes))) for q in question_specs}
         )
@@ -31,7 +38,16 @@ class MultiHeadClassifier(nn.Module):
         mask = attention_mask.unsqueeze(-1).to(hidden_states.dtype)
         summed = (hidden_states * mask).sum(dim=1)
         counts = mask.sum(dim=1).clamp(min=1e-9)
-        return summed / counts
+        mean_vec = summed / counts
+        if self.pooling == "mean":
+            return mean_vec
+        # attention_fusion: combine [CLS], masked mean, and learned token-attention pooling
+        cls_vec = hidden_states[:, 0]
+        attn_scores = self.attn_pool(hidden_states).squeeze(-1)
+        attn_scores = attn_scores.masked_fill(attention_mask == 0, -1e4)
+        attn_weights = torch.softmax(attn_scores, dim=-1).unsqueeze(-1)
+        attn_vec = (hidden_states * attn_weights).sum(dim=1)
+        return self.fusion_proj(torch.cat([cls_vec, mean_vec, attn_vec], dim=-1))
 
     def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> dict[str, torch.Tensor]:
         encoder_out = self.encoder(input_ids=input_ids, attention_mask=attention_mask)
@@ -72,7 +88,7 @@ def load_model(model_dir: str, device: str = "cpu"):
     with open(os.path.join(model_dir, "config.json")) as f:
         config = json.load(f)
     specs = [QuestionSpec.from_dict(d) for d in config["questions"]]
-    model = MultiHeadClassifier(config["model_name"], specs, pooling=config["pooling"])
+    model = MultiHeadClassifier(config["model_name"], specs, pooling=config.get("pooling", "mean"))
     state = torch.load(os.path.join(model_dir, "model.pt"), map_location=device)
     model.load_state_dict(state)
     model.to(device)

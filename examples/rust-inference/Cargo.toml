@@ -1,0 +1,13 @@
+[package]
+name = "majev-rust-inference"
+version = "0.1.0"
+edition = "2021"
+description = "Standalone pure-Rust CPU inference example for majev-bb ONNX exports"
+license = "MIT"
+
+[dependencies]
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokenizers = { version = "0.21", default-features = false, features = ["onig"] }
+tract-onnx = "0.21"

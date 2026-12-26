@@ -25,6 +25,9 @@ questions:
 # Optional: every key has a default (shown here). See docs/training.md.
 # training:
 #   model: jhu-clsp/mmBERT-base
+#   pooling: mean                 # mean | cls | attention_fusion
+#   loss: ce                      # ce | focal
+#   focal_gamma: 2.0              # used only when loss: focal
 #   max_length: 1024
 #   lr: 3.0e-5
 #   batch_size: 8
